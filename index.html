@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ósemka: komputer 8-bitowy w przeglądarce</title>
+<meta name="description" content="Wirtualny komputer 8-bitowy z asemblerem, debugerem i kolorowym ekranem. Napisz Węża rozkaz po rozkazie.">
+<meta property="og:title" content="Ósemka: komputer 8-bitowy w przeglądarce">
+<meta property="og:description" content="Procesor, asembler, debuger i ekran 32×32. Z gotowymi programami do rozebrania na części.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23101a78'/><text x='16' y='25' font-size='26' font-weight='700' text-anchor='middle' fill='%23ffe14d' font-family='monospace'>8</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>Ósemka</h1>
+  <label>Program <select id="prog"></select></label>
+  <button id="restore">Przywróć oryginał</button>
+  <button id="share">Kopiuj link</button>
+  <button id="helpBtn">Lista rozkazów</button>
+</header>
+<main>
+  <section class="edit" aria-label="Edytor">
+    <div class="code">
+      <div id="gutter" title="Kliknij numer, żeby ustawić pułapkę"></div>
+      <div class="pane"><pre id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Kod programu"></textarea></div>
+    </div>
+    <div id="msg" role="status"></div>
+  </section>
+  <section class="machine" aria-label="Komputer">
+    <div class="ctl">
+      <button id="run" class="go">Uruchom</button>
+      <button id="step">Krok</button>
+      <button id="reset">Od nowa</button>
+      <label>Tempo <select id="speed"><option value="0.1">6 rozkazów/s</option><option value="1">60 rozkazów/s</option><option value="50">3 tys./s</option><option value="50000" selected>pełne</option></select></label>
+    </div>
+    <div class="crt"><canvas id="screen" width="32" height="32" tabindex="0" aria-label="Ekran 32 na 32 piksele. Kliknij, żeby sterować klawiaturą."></canvas></div>
+    <div class="pad" aria-label="Strzałki"><button data-k="4" aria-label="W lewo">◀</button><button data-k="1" aria-label="W górę">▲</button><button data-k="3" aria-label="W dół">▼</button><button data-k="2" aria-label="W prawo">▶</button></div>
+    <pre id="out" aria-label="Wyjście tekstowe"></pre>
+  </section>
+  <section class="debug" aria-label="Stan procesora">
+    <h2>Procesor</h2>
+    <dl id="regs"></dl>
+    <h2>Pamięć</h2>
+    <label>od adresu <input id="addr" value="0000" size="6" spellcheck="false"></label>
+    <div class="quick"><button data-a="0000">kod</button><button data-a="F000">ekran</button><button data-a="EFC0">stos</button><button data-a="FF00">klawisz</button></div>
+    <pre id="mem"></pre>
+  </section>
+</main>
+<dialog id="help">
+  <form method="dialog"><button>Zamknij</button></form>
+  <h2>Lista rozkazów</h2>
+  <p>Rejestry <code>A B C D</code> mają 8 bitów, a wskaźniki <code>X Y</code> 16 bitów. Źródłem może być rejestr, liczba, <code>[adres]</code> albo <code>[X+n]</code>.</p>
+  <table>
+    <tr><td><code>MOV cel, źródło</code></td><td>kopiuje wartość</td></tr>
+    <tr><td><code>ADD ADC SUB SBC</code></td><td>dodawanie i odejmowanie, także z przeniesieniem</td></tr>
+    <tr><td><code>MUL DIV MOD</code></td><td>mnożenie, dzielenie, reszta</td></tr>
+    <tr><td><code>AND OR XOR NOT SHL SHR</code></td><td>działania na bitach</td></tr>
+    <tr><td><code>INC DEC</code></td><td>plus jeden, minus jeden</td></tr>
+    <tr><td><code>CMP a, b</code></td><td>porównuje i ustawia flagi</td></tr>
+    <tr><td><code>JMP etykieta</code></td><td>skok</td></tr>
+    <tr><td><code>JZ JNZ</code></td><td>skok, gdy wynik jest zerem / nie jest (Z)</td></tr>
+    <tr><td><code>JC JNC</code></td><td>skok, gdy było / nie było przeniesienia (C); po CMP znaczy „mniejsze”</td></tr>
+    <tr><td><code>JN JNN</code></td><td>skok, gdy wynik jest ujemny / nie jest (N)</td></tr>
+    <tr><td><code>CALL RET PUSH POP</code></td><td>podprogramy i stos</td></tr>
+    <tr><td><code>RND r</code></td><td>losowa liczba 0–255</td></tr>
+    <tr><td><code>OUT</code></td><td>wypisuje znak</td></tr>
+    <tr><td><code>WAIT</code></td><td>czeka na następną klatkę (60 na sekundę)</td></tr>
+    <tr><td><code>HLT</code></td><td>kończy program</td></tr>
+  </table>
+  <h2>Dyrektywy i liczby</h2>
+  <p><code>nazwa:</code> etykieta, <code>N = 5</code> stała, <code>DB "tekst", 0</code> dane, <code>DS 16</code> wolne miejsce, <code>ORG 0x100</code> adres. Liczby: <code>42</code>, <code>0xFF</code>, <code>%1010</code>, <code>'a'</code>.</p>
+  <h2>Mapa pamięci</h2>
+  <p><code>0xF000–0xF3FF</code> ekran 32×32, bajt na piksel, 16 kolorów. <code>0xFF00</code> ostatni klawisz: strzałki 1 góra, 2 prawo, 3 dół, 4 lewo, pozostałe kod ASCII. Stos rośnie w dół od <code>0xEFFF</code>.</p>
+  <div id="colors"></div>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
